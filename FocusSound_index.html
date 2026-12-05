@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FocusSound</title>
+<style>
+:root{--bg:#15121c;--panel:#1f1a2a;--ink:#efe7dc;--muted:#a79db5;--amber:#f2b35c;--amber-ink:#2a1a05;--line:#332d42}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+main{max-width:760px;margin:auto;padding:28px 18px 60px}
+header h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:2rem;margin:0}
+header p{color:var(--muted);margin:4px 0 24px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+h2{font-size:.95rem;margin:0 0 14px;font-weight:600;color:var(--muted)}
+button,input,select{font:inherit;color:var(--ink)}
+button{cursor:pointer;border-radius:999px;border:1px solid var(--line);background:transparent;padding:8px 16px;min-height:40px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:3px solid #6e5a3c;outline-offset:2px}
+button.primary{background:var(--amber);color:var(--amber-ink);border-color:var(--amber);font-weight:700}
+button.primary:hover{filter:brightness(1.05)}
+.timer{text-align:center}
+.clock{font-family:Georgia,"Times New Roman",serif;font-size:clamp(4rem,16vw,7rem);font-variant-numeric:tabular-nums;line-height:1;margin:6px 0}
+.mode{color:var(--amber);font-size:.95rem;margin:0}
+.ctrl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.msg{min-height:1.5em;color:var(--muted);text-align:center;margin:12px 0 0;font-size:.9rem}
+.ch{display:grid;grid-template-columns:88px 1fr 160px 44px;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ch:last-child{border-bottom:0}
+.ch .d{color:var(--muted);font-size:.85rem}
+.ch .n{font-weight:600}
+.ch button[aria-pressed="true"]{background:var(--amber);color:var(--amber-ink);border-color:var(--amber);font-weight:700}
+.ch output{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+input[type=range]{width:100%;accent-color:var(--amber)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.presets .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 14px}
+.presets .pill button{border:0;padding:0 6px;min-height:auto;border-radius:6px}
+.save{display:flex;gap:8px;flex-wrap:wrap}
+.save input{flex:1;min-width:180px;background:#15121c;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+.hint{color:var(--muted);font-size:.85rem;margin:10px 0 0}
+@media (max-width:620px){.ch{grid-template-columns:88px 1fr 44px;gap:8px 12px}.ch input[type=range]{grid-column:1/-1;order:3}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FocusSound</h1>
+    <p>Gabungkan beberapa suara latar, atur volumenya, dan jaga fokusmu dengan timer.</p>
+  </header>
+
+  <section class="timer" aria-labelledby="t1">
+    <h2 id="t1">Timer Pomodoro</h2>
+    <p class="mode" id="modeLbl">Fokus</p>
+    <div class="clock" id="clock" aria-live="off">25:00</div>
+    <div class="ctrl">
+      <button class="primary" id="startBtn">Mulai</button>
+      <button id="resetBtn">Atur ulang</button>
+      <button id="switchBtn">Ganti ke istirahat</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+
+  <section aria-labelledby="t2">
+    <h2 id="t2">Campuran suara</h2>
+    <div id="mixer"></div>
+    <div class="ctrl" style="justify-content:space-between;margin-top:12px">
+      <button id="stopAll">Hentikan semua</button>
+      <label style="display:flex;gap:10px;align-items:center;color:var(--muted);font-size:.9rem">Volume utama
+        <input type="range" id="master" min="0" max="100" value="80" style="width:140px"></label>
+    </div>
+  </section>
+
+  <section aria-labelledby="t3">
+    <h2 id="t3">Preset kombinasi</h2>
+    <div class="presets" id="presets"></div>
+    <div class="save">
+      <input id="presetName" placeholder="Nama preset, misalnya Kafe Pagi" maxlength="30" aria-label="Nama preset">
+      <button id="savePreset">Simpan campuran ini</button>
+    </div>
+    <p class="hint">Preset tersimpan di browser ini. Preset bawaan tidak bisa dihapus.</p>
+  </section>
+</main>
+
+<script>
+const KEY = "focussound.v1";
+// Suara dibuat langsung di browser dengan Web Audio API, jadi tidak perlu file audio
+const CH = [
+  { id: "hujan",    name: "Hujan",       desc: "Rintik di atap",         buf: "w", type: "bandpass", f: 1800, q: 0.7 },
+  { id: "perapian", name: "Perapian",    desc: "Dengung hangat api",     buf: "b", type: "lowpass",  f: 700,  q: 0.5 },
+  { id: "ombak",    name: "Ombak",       desc: "Gelombang pelan",        buf: "b", type: "lowpass",  f: 500,  q: 0.7, lfo: true },
+  { id: "putih",    name: "Noise putih", desc: "Menutupi suara sekitar", buf: "w", type: "lowpass",  f: 3500, q: 0.4 }
+];
+const BUILTIN = [
+  { name: "Hujan Malam", mix: { hujan: [true, 70], perapian: [true, 30] } },
+  { name: "Fokus Dalam", mix: { putih: [true, 25], hujan: [true, 40] } }
+];
+const LEN = { fokus: 25 * 60, istirahat: 5 * 60 };
+
+// Keadaan
+let mix = {};
+CH.forEach(c => mix[c.id] = { on: false, v: 50 });
+let custom = [];
+try { custom = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e) { custom = []; }
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(custom)); } catch(e){} }
+
+// Audio
+let ac = null, master = null, bufs = {};
+const nodes = {};
+function ensureAudio(){
+  if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  master = ac.createGain();
+  master.gain.value = $("#master").value / 100;
+  master.connect(ac.destination);
+  const len = ac.sampleRate * 8;
+  const w = ac.createBuffer(1, len, ac.sampleRate), b = ac.createBuffer(1, len, ac.sampleRate);
+  const wd = w.getChannelData(0), bd = b.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    wd[i] = Math.random() * 2 - 1;
+    last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;   // brown noise
+    bd[i] = last * 3.5;
+  }
+  bufs.w = w; bufs.b = b;
+}
+const levelOf = id => mix[id].v / 100 * 0.6;
+
+function startCh(c){
+  if (nodes[c.id]) return;
+  const src = ac.createBufferSource();
+  src.buffer = bufs[c.buf]; src.loop = true;
+  const f = ac.createBiquadFilter();
+  f.type = c.type; f.frequency.value = c.f; f.Q.value = c.q;
+  const g = ac.createGain(); g.gain.value = 0;
+  src.connect(f); f.connect(g); g.connect(master);
+  let lfo = null;
+  if (c.lfo) {
+    lfo = ac.createOscillator(); lfo.frequency.value = 0.1;
+    const depth = ac.createGain(); depth.gain.value = 250;
+    lfo.connect(depth); depth.connect(f.frequency); lfo.start();
+  }
+  src.start();
+  g.gain.setTargetAtTime(levelOf(c.id), ac.currentTime, 0.2);
+  nodes[c.id] = { src, g, lfo };
+}
+function stopCh(id){
+  const n = nodes[id]; if (!n) return;
+  n.g.gain.setTargetAtTime(0, ac.currentTime, 0.1);
+  setTimeout(() => { try { n.src.stop(); if (n.lfo) n.lfo.stop(); } catch(e){} }, 500);
+  delete nodes[id];
+}
+function setOn(id, on){
+  mix[id].on = on;
+  if (on) { ensureAudio(); startCh(CH.find(c => c.id === id)); }
+  else stopCh(id);
+}
+function stopAll(){
+  CH.forEach(c => { mix[c.id].on = false; stopCh(c.id); });
+  renderMixer();
+}
+
+// Timer berbasis waktu nyata, sehingga tetap akurat saat tab di latar belakang
+let mode = "fokus", left = LEN.fokus, endAt = 0, timer = null;
+function renderTimer(){
+  const m = Math.floor(left / 60), s = left % 60;
+  $("#clock").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  $("#modeLbl").textContent = mode === "fokus" ? "Fokus" : "Istirahat";
+  $("#startBtn").textContent = timer ? "Jeda" : "Mulai";
+  $("#switchBtn").textContent = mode === "fokus" ? "Ganti ke istirahat" : "Ganti ke fokus";
+  document.title = `${$("#clock").textContent} · FocusSound`;
+}
+function tick(){
+  left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+  if (left <= 0) finish();
+  renderTimer();
+}
+function start(){
+  if (timer) { clearInterval(timer); timer = null; renderTimer(); return; }   // jeda
+  endAt = Date.now() + left * 1000;
+  timer = setInterval(tick, 500);
+  $("#msg").textContent = "";
+  renderTimer();
+}
+function finish(){
+  clearInterval(timer); timer = null;
+  beep();
+  stopAll();                     // suara otomatis dijeda saat waktu habis
+  const selesai = mode;
+  mode = mode === "fokus" ? "istirahat" : "fokus";
+  left = LEN[mode];
+  $("#msg").textContent = selesai === "fokus"
+    ? "Sesi fokus selesai. Suara dijeda. Istirahat sebentar, lalu tekan Mulai."
+    : "Istirahat selesai. Siap untuk sesi fokus berikutnya?";
+}
+function beep(){
+  try {
+    if (!ac) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = 880; g.gain.value = 0.15;
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + 0.6);
+  } catch(e){}
+}
+$("#startBtn").onclick = () => { ensureAudio(); start(); };
+$("#resetBtn").onclick = () => { clearInterval(timer); timer = null; left = LEN[mode]; $("#msg").textContent = ""; renderTimer(); };
+$("#switchBtn").onclick = () => {
+  clearInterval(timer); timer = null;
+  mode = mode === "fokus" ? "istirahat" : "fokus";
+  left = LEN[mode]; $("#msg").textContent = ""; renderTimer();
+};
+
+// Mixer
+function renderMixer(){
+  $("#mixer").innerHTML = CH.map(c => `
+    <div class="ch">
+      <button aria-pressed="${mix[c.id].on}" aria-label="${mix[c.id].on ? "Matikan" : "Nyalakan"} ${c.name}" data-toggle="${c.id}">${mix[c.id].on ? "Aktif" : "Mati"}</button>
+      <div><div class="n">${c.name}</div><div class="d">${c.desc}</div></div>
+      <input type="range" min="0" max="100" value="${mix[c.id].v}" aria-label="Volume ${c.name}" data-vol="${c.id}">
+      <output id="o-${c.id}">${mix[c.id].v}%</output>
+    </div>`).join("");
+}
+$("#mixer").addEventListener("click", e => {
+  const id = e.target.dataset.toggle;
+  if (!id) return;
+  setOn(id, !mix[id].on);
+  renderMixer();
+});
+$("#mixer").addEventListener("input", e => {
+  const id = e.target.dataset.vol;
+  if (!id) return;
+  mix[id].v = +e.target.value;
+  $("#o-" + id).textContent = mix[id].v + "%";
+  if (nodes[id] && ac) nodes[id].g.gain.setTargetAtTime(levelOf(id), ac.currentTime, 0.05);
+});
+
+// Preset
+function renderPresets(){
+  const all = [...BUILTIN.map((p, i) => ({ ...p, builtin: true, i })), ...custom.map((p, i) => ({ ...p, builtin: false, i }))];
+  $("#presets").innerHTML = all.map(p => `
+    <span class="pill">
+      <button data-load="${p.builtin ? "b" : "c"}${p.i}">${esc(p.name)}</button>
+      ${p.builtin ? "" : `<button aria-label="Hapus preset ${esc(p.name)}" data-del="${p.i}">×</button>`}
+    </span>`).join("");
+}
+function applyPreset(p){
+  stopAll();
+  CH.forEach(c => {
+    const [on, v] = p.mix[c.id] || [false, 50];
+    mix[c.id] = { on: false, v };
+  });
+  CH.forEach(c => { if (p.mix[c.id] && p.mix[c.id][0]) setOn(c.id, true); });
+  renderMixer();
+}
+$("#presets").addEventListener("click", e => {
+  const t = e.target;
+  if (t.dataset.load) {
+    const p = t.dataset.load[0] === "b" ? BUILTIN[+t.dataset.load.slice(1)] : custom[+t.dataset.load.slice(1)];
+    applyPreset(p);
+  }
+  if (t.dataset.del !== undefined) {
+    custom.splice(+t.dataset.del, 1); persist(); renderPresets();
+  }
+});
+$("#savePreset").onclick = () => {
+  const name = $("#presetName").value.trim();
+  if (!name) { $("#presetName").focus(); return; }
+  const snap = {};
+  CH.forEach(c => snap[c.id] = [mix[c.id].on, mix[c.id].v]);
+  custom.push({ name, mix: snap });
+  $("#presetName").value = "";
+  persist(); renderPresets();
+};
+$("#master").addEventListener("input", e => { if (master) master.gain.value = e.target.value / 100; });
+$("#stopAll").onclick = stopAll;
+
+renderMixer(); renderPresets(); renderTimer();
+</script>
+</body>
+</html>
