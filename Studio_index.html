@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>README Studio</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--line:#2a313c;--ink:#e6edf3;--muted:#8b96a5;--accent:#7cc4ff;--hi:#1f6feb}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);height:100vh;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line)}
+header h1{font-size:1.05rem;margin:0}
+header h1 span{color:var(--accent)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+button{background:var(--hi);border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font-weight:600;color:#fff}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:500}
+button.tiny{padding:2px 8px;font-size:.8rem;background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:500}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(300px,420px) 1fr;min-height:0}
+aside{border-right:1px solid var(--line);overflow:auto;padding:16px;background:var(--panel)}
+.pane{overflow:auto;padding:24px 28px}
+fieldset{border:0;padding:0;margin:0 0 18px}
+legend{font-size:.8rem;color:var(--muted);text-transform:none;margin-bottom:6px;padding:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);margin-bottom:10px}
+input,select,textarea{background:#0e1116;border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+textarea{min-height:70px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.badges{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.badges label{display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--ink);cursor:pointer}
+.blocks li{list-style:none;display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;background:#0e1116}
+.blocks li span{flex:1;font-size:.9rem}
+.blocks{padding:0;margin:0}
+.blocks .mv{display:flex;gap:4px}
+.preview h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.3em;margin:.4em 0 .6em}
+.preview h2{font-size:1.4rem;border-bottom:1px solid var(--line);padding-bottom:.3em;margin:1.4em 0 .6em}
+.preview img{max-width:100%;vertical-align:middle}
+.preview pre{background:#161b22;border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto}
+.preview code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:#1c2330;padding:1px 5px;border-radius:4px}
+.preview pre code{background:none;padding:0}
+.preview a{color:var(--accent)}
+.preview li{margin:.2em 0}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.tabs button[aria-pressed="true"]{background:var(--hi);color:#fff;border-color:var(--hi)}
+#raw{min-height:60vh;font-size:13px;white-space:pre}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#238636;color:#fff;padding:8px 14px;border-radius:6px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (max-width:860px){
+  body{height:auto}
+  main{grid-template-columns:1fr}
+  aside{border-right:0;border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>README <span>Studio</span></h1>
+  <div class="actions">
+    <button class="ghost" id="copyBtn">Salin Markdown</button>
+    <button id="dlBtn">Unduh README.md</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <fieldset>
+      <legend>Identitas proyek</legend>
+      <label class="f">Nama proyek<input id="title" value="Nama Proyek Saya"></label>
+      <label class="f">Slogan singkat<input id="tagline" value="Satu kalimat yang menjelaskan proyekmu."></label>
+      <label class="f">Deskripsi<textarea id="desc">Ceritakan masalah yang diselesaikan proyek ini dan siapa penggunanya.</textarea></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Badge teknologi</legend>
+      <div class="badges" id="badges"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Fitur utama (satu per baris)</legend>
+      <textarea id="features" rows="4">Input data dengan validasi
+Tampilan responsif di mobile
+Penyimpanan lokal otomatis</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Cara instalasi (satu perintah per baris)</legend>
+      <textarea id="install" rows="3">git clone https://github.com/username/nama-proyek.git
+cd nama-proyek
+npm install
+npm run dev</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Penggunaan</legend>
+      <textarea id="usage" rows="2">Buka aplikasi di browser, lalu tambahkan data pertama Anda.</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Screenshot</legend>
+      <label class="f">URL gambar<input id="shot" placeholder="https://.../screenshot.png"></label>
+      <label class="f">Teks alternatif<input id="shotAlt" value="Tampilan aplikasi"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Lisensi dan penulis</legend>
+      <label class="f">Lisensi<select id="license"><option>MIT</option><option>Apache-2.0</option><option>GPL-3.0</option><option>Tanpa lisensi</option></select></label>
+      <label class="f">Nama penulis<input id="author" placeholder="Nama Anda"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Urutan bagian (centang untuk tampilkan)</legend>
+      <ul class="blocks" id="blocks"></ul>
+    </fieldset>
+  </aside>
+
+  <section class="pane" aria-label="Pratinjau">
+    <div class="tabs">
+      <button id="tabPrev" aria-pressed="true">Pratinjau</button>
+      <button id="tabRaw" aria-pressed="false">Kode Markdown</button>
+    </div>
+    <article class="preview" id="preview"></article>
+    <textarea id="raw" hidden readonly></textarea>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const KEY = "readme-studio.v1";
+const BADGE_LIST = {
+  "JavaScript": "F7DF1E", "TypeScript": "3178C6", "React": "149ECA", "Vue.js": "4FC08D",
+  "Node.js": "339933", "Python": "3776AB", "Tailwind CSS": "06B6D4", "Next.js": "000000", "Docker": "2496ED"
+};
+const BLOCK_LABEL = {
+  title: "Judul & slogan", badges: "Badge teknologi", desc: "Deskripsi", features: "Fitur utama",
+  install: "Cara instalasi", usage: "Penggunaan", shot: "Screenshot", contrib: "Kontribusi", license: "Lisensi"
+};
+
+let S;
+const DEF = {
+  blocks: [
+    { k: "title", on: true }, { k: "badges", on: true }, { k: "desc", on: true },
+    { k: "features", on: true }, { k: "install", on: true }, { k: "usage", on: true },
+    { k: "shot", on: false }, { k: "contrib", on: false }, { k: "license", on: true }
+  ],
+  badges: ["JavaScript", "React", "Tailwind CSS"]
+};
+try { S = JSON.parse(localStorage.getItem(KEY)) || structuredClone(DEF); } catch(e) { S = structuredClone(DEF); }
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+// Pembuat teks Markdown
+const badgeUrl = (name, color) =>
+  `https://img.shields.io/badge/${encodeURIComponent(name.replace(/-/g, "--").replace(/ /g, "_"))}-${color}?style=flat-square`;
+
+function buildMarkdown(){
+  const v = id => $("#" + id).value.trim();
+  const lines = v("features").split("\n").map(s => s.trim()).filter(Boolean);
+  const cmds = v("install").split("\n").map(s => s.trim()).filter(Boolean);
+  const parts = S.blocks.filter(b => b.on).map(b => {
+    switch (b.k) {
+      case "title":
+        return `# ${v("title") || "Nama Proyek"}` + (v("tagline") ? `\n\n*${v("tagline")}*` : "");
+      case "badges":
+        return S.badges.length ? S.badges.map(n => `![${n}](${badgeUrl(n, BADGE_LIST[n] || "555555")})`).join(" ") : "";
+      case "desc":
+        return v("desc");
+      case "features":
+        return lines.length ? "## Fitur Utama\n" + lines.map(l => `- ${l}`).join("\n") : "";
+      case "install":
+        return cmds.length ? "## Cara Instalasi\n```bash\n" + cmds.join("\n") + "\n```" : "";
+      case "usage":
+        return v("usage") ? "## Penggunaan\n" + v("usage") : "";
+      case "shot":
+        return v("shot") ? `## Tampilan\n![${v("shotAlt") || "Screenshot"}](${v("shot")})` : "";
+      case "contrib":
+        return "## Kontribusi\nPull request dipersilakan. Untuk perubahan besar, buka issue terlebih dahulu.";
+      case "license": {
+        const lic = $("#license").value;
+        const who = v("author") ? ` Dibuat oleh ${v("author")}.` : "";
+        return lic === "Tanpa lisensi" ? "" : `## Lisensi\nProyek ini dilisensikan di bawah ${lic}.${who}`;
+      }
+    }
+    return "";
+  }).filter(Boolean);
+  return parts.join("\n\n") + "\n";
+}
+
+// Pengubah Markdown sederhana untuk pratinjau (teks sudah di-escape lebih dulu)
+function inline(s){
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="$2">');
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  s = s.replace(/\*([^*]+)\*/g, "<i>$1</i>");
+  return s;
+}
+function mdToHtml(md){
+  let html = "", inCode = false, inList = false;
+  for (const raw of md.split("\n")) {
+    if (raw.startsWith("```")) {
+      if (!inCode) { if (inList) { html += "</ul>"; inList = false; } html += "<pre><code>"; inCode = true; }
+      else { html += "</code></pre>"; inCode = false; }
+      continue;
+    }
+    if (inCode) { html += esc(raw) + "\n"; continue; }
+    if (raw.startsWith("- ")) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${inline(raw.slice(2))}</li>`; continue;
+    }
+    if (inList) { html += "</ul>"; inList = false; }
+    if (raw.startsWith("# ")) html += `<h1>${inline(raw.slice(2))}</h1>`;
+    else if (raw.startsWith("## ")) html += `<h2>${inline(raw.slice(3))}</h2>`;
+    else if (raw.trim()) html += `<p>${inline(raw)}</p>`;
+  }
+  if (inList) html += "</ul>";
+  if (inCode) html += "</code></pre>";
+  return html;
+}
+
+function refresh(){
+  const md = buildMarkdown();
+  $("#preview").innerHTML = mdToHtml(md);
+  $("#raw").value = md;
+}
+
+// Susunan UI
+function renderBadges(){
+  $("#badges").innerHTML = Object.keys(BADGE_LIST).map(n =>
+    `<label><input type="checkbox" value="${esc(n)}" ${S.badges.includes(n) ? "checked" : ""}> ${esc(n)}</label>`).join("");
+}
+function renderBlocks(){
+  $("#blocks").innerHTML = S.blocks.map((b, i) => `
+    <li>
+      <input type="checkbox" aria-label="Tampilkan ${BLOCK_LABEL[b.k]}" data-i="${i}" ${b.on ? "checked" : ""}>
+      <span>${BLOCK_LABEL[b.k]}</span>
+      <span class="mv">
+        <button class="tiny" data-up="${i}" aria-label="Naikkan ${BLOCK_LABEL[b.k]}" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button class="tiny" data-down="${i}" aria-label="Turunkan ${BLOCK_LABEL[b.k]}" ${i === S.blocks.length - 1 ? "disabled" : ""}>↓</button>
+      </span>
+    </li>`).join("");
+}
+
+$("#badges").addEventListener("change", e => {
+  const n = e.target.value;
+  S.badges = e.target.checked ? [...S.badges, n] : S.badges.filter(x => x !== n);
+  persist(); refresh();
+});
+$("#blocks").addEventListener("click", e => {
+  const t = e.target;
+  if (t.dataset.up !== undefined) swap(+t.dataset.up, -1);
+  if (t.dataset.down !== undefined) swap(+t.dataset.down, 1);
+});
+$("#blocks").addEventListener("change", e => {
+  const i = +e.target.dataset.i;
+  S.blocks[i].on = e.target.checked; persist(); refresh();
+});
+function swap(i, d){
+  const j = i + d;
+  if (j < 0 || j >= S.blocks.length) return;
+  [S.blocks[i], S.blocks[j]] = [S.blocks[j], S.blocks[i]];
+  persist(); renderBlocks(); refresh();
+}
+
+["title","tagline","desc","features","install","usage","shot","shotAlt","license","author"].forEach(id => {
+  const el = $("#" + id);
+  el.value = el.value;   // placeholder untuk nilai tersimpan di bawah
+});
+function loadFields(){
+  // Nilai input disimpan di S.fields agar ikut tersimpan
+  S.fields = S.fields || {};
+  ["title","tagline","desc","features","install","usage","shot","shotAlt","license","author"].forEach(id => {
+    const el = $("#" + id);
+    if (S.fields[id] !== undefined) el.value = S.fields[id];
+    el.addEventListener("input", () => { S.fields[id] = el.value; persist(); refresh(); });
+    el.addEventListener("change", () => { S.fields[id] = el.value; persist(); refresh(); });
+  });
+}
+
+const toast = msg => {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+};
+$("#copyBtn").onclick = async () => {
+  const md = buildMarkdown();
+  try { await navigator.clipboard.writeText(md); }
+  catch(e) { $("#raw").hidden = false; $("#raw").value = md; $("#raw").select(); document.execCommand("copy"); }
+  toast("Markdown disalin");
+};
+$("#dlBtn").onclick = () => {
+  const blob = new Blob([buildMarkdown()], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "README.md";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("README.md diunduh");
+};
+function setTab(raw){
+  $("#preview").hidden = raw; $("#raw").hidden = !raw;
+  $("#tabPrev").setAttribute("aria-pressed", String(!raw));
+  $("#tabRaw").setAttribute("aria-pressed", String(raw));
+}
+$("#tabPrev").onclick = () => setTab(false);
+$("#tabRaw").onclick = () => setTab(true);
+
+loadFields(); renderBadges(); renderBlocks(); refresh();
+</script>
+</body>
+</html>
