@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PatunganYuk</title>
+<style>
+:root{--ink:#2b1d14;--muted:#7a6558;--bg:#fff8f0;--card:#fff;--line:#f0dfd0;--accent:#e4572e;--soft:#ffe6dc}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:860px;margin:auto;padding:24px 16px 80px}
+header{margin-bottom:4px}
+h1{margin:0;font-size:1.9rem;letter-spacing:-.02em}
+.tag{color:var(--muted);margin:2px 0 0}
+h2{font-size:1.05rem;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+input,select,button,textarea{font:inherit;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);max-width:100%}
+input:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffc7b3;outline-offset:2px}
+button{cursor:pointer;background:var(--accent);color:#fff;border:0;font-weight:600}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:500}
+button.small{min-height:32px;padding:4px 10px;font-size:.85rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.item .grid{grid-template-columns:2fr 1fr .7fr}
+.who{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.who label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:.9rem;user-select:none;color:var(--ink)}
+.who label:has(input:checked){background:var(--soft);border-color:#f2b49b;font-weight:600}
+.who input{accent-color:var(--accent);min-height:auto}
+.chip{background:var(--soft);border-radius:999px;padding:4px 6px 4px 12px;display:inline-flex;gap:6px;align-items:center;margin:0 4px 6px 0}
+.chip button{min-height:24px;width:24px;padding:0;border-radius:50%;background:transparent;color:var(--ink)}
+.res{display:grid;gap:8px}
+.res div{display:flex;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.res b{font-variant-numeric:tabular-nums}
+.total{font-size:1.3rem;font-weight:700}
+.warn{color:#9a3412;background:#fff1e6;padding:10px 12px;border-radius:10px;margin-bottom:10px}
+textarea{width:100%;min-height:180px;font:14px/1.5 ui-monospace,Menlo,monospace;background:#fffdf9}
+@media (max-width:560px){.item .grid{grid-template-columns:1fr 1fr}.item .grid>label:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PatunganYuk</h1>
+    <p class="tag">Bagi struk makan bareng, adil sampai rupiah terakhir.</p>
+  </header>
+
+  <section>
+    <h2>1. Teman yang ikut makan</h2>
+    <div class="row">
+      <input id="newPerson" placeholder="Nama teman" maxlength="20" aria-label="Nama teman">
+      <button class="ghost" id="addPerson">Tambah</button>
+    </div>
+    <div id="people" style="margin-top:12px"></div>
+  </section>
+
+  <section>
+    <h2>2. Menu dan siapa yang memesan</h2>
+    <p class="tag" style="font-size:.9rem;margin:0 0 12px">Centang nama yang ikut menu itu. Jika lebih dari satu orang, harganya dibagi rata.</p>
+    <div id="items"></div>
+    <button class="ghost" id="addItem">+ Tambah menu</button>
+  </section>
+
+  <section>
+    <h2>3. Pajak, service, dan diskon</h2>
+    <div class="grid">
+      <label class="f">Service charge (%)<input type="number" min="0" step="0.1" id="svc"></label>
+      <label class="f">Pajak PB1 (%)<input type="number" min="0" step="0.1" id="tax"></label>
+      <label class="f">Jenis diskon<select id="dType"><option value="rp">Nominal (Rp)</option><option value="pct">Persen (%)</option></select></label>
+      <label class="f">Nilai diskon<input type="number" min="0" id="dVal"></label>
+    </div>
+    <p class="tag" style="font-size:.85rem;margin:10px 0 0">Diskon dikurangkan dulu dari harga. Service dan pajak dihitung dari sisanya, lalu dibagi sesuai porsi masing-masing.</p>
+  </section>
+
+  <section>
+    <h2>4. Hasil dan tujuan pembayaran</h2>
+    <div class="grid" style="margin-bottom:14px">
+      <label class="f">Nama rekening / e-wallet<input id="payName" placeholder="Sinta Ayu"></label>
+      <label class="f">Nomor tujuan<input id="payTo" placeholder="0812-xxxx-xxxx (DANA)"></label>
+    </div>
+    <div id="warn"></div>
+    <div class="res" id="results"></div>
+    <p class="total" id="grand" style="margin:14px 0 0"></p>
+    <div class="row" style="margin-top:14px">
+      <button id="copy">Salin ringkasan</button>
+      <span id="copied" class="tag" role="status"></span>
+    </div>
+    <textarea id="summary" readonly style="margin-top:12px" aria-label="Ringkasan untuk grup"></textarea>
+  </section>
+</main>
+
+<script>
+const KEY = "patunganyuk.v1";
+const DEF = {
+  people: ["Aku", "Budi", "Sinta"],
+  items: [
+    { name: "Nasi goreng", price: 35000, qty: 1, who: [0] },
+    { name: "Es teh", price: 8000, qty: 2, who: [0, 1] },
+    { name: "Ayam bakar", price: 45000, qty: 1, who: [2] }
+  ],
+  svc: 0, tax: 10, dType: "rp", dVal: 0, payName: "", payTo: ""
+};
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || structuredClone(DEF); } catch(e) { S = structuredClone(DEF); }
+
+const $ = s => document.querySelector(s);
+const rp = n => "Rp" + Math.round(n).toLocaleString("id-ID");
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+function renderPeople(){
+  $("#people").innerHTML = S.people.map((p, i) =>
+    `<span class="chip">${esc(p)}<button aria-label="Hapus ${esc(p)}" onclick="rmPerson(${i})">×</button></span>`
+  ).join("") || '<span class="tag">Belum ada teman. Tambahkan dulu.</span>';
+}
+
+function renderItems(){
+  $("#items").innerHTML = S.items.map((it, k) => `
+    <div class="item">
+      <div class="grid">
+        <label class="f">Nama menu<input value="${esc(it.name)}" oninput="S.items[${k}].name=this.value;persist()"></label>
+        <label class="f">Harga satuan<input type="number" min="0" value="${it.price}" oninput="S.items[${k}].price=num(this.value);persist();calc()"></label>
+        <label class="f">Jumlah<input type="number" min="1" value="${it.qty}" oninput="S.items[${k}].qty=Math.max(1,num(this.value));persist();calc()"></label>
+      </div>
+      <div class="who">${S.people.map((p, i) => `
+        <label><input type="checkbox" ${it.who.includes(i) ? "checked" : ""} onchange="toggleWho(${k},${i},this.checked)"><span>${esc(p)}</span></label>`).join("")}
+      </div>
+      <div style="margin-top:10px;text-align:right"><button class="ghost small" onclick="rmItem(${k})">Hapus menu</button></div>
+    </div>`).join("") || '<p class="tag">Belum ada menu.</p>';
+  calc();
+}
+
+function toggleWho(k, i, on){
+  const w = S.items[k].who, at = w.indexOf(i);
+  if (on && at < 0) w.push(i);
+  if (!on && at >= 0) w.splice(at, 1);
+  persist(); calc();
+}
+function addPerson(){
+  const v = $("#newPerson").value.trim();
+  if (!v) return;
+  S.people.push(v); $("#newPerson").value = "";
+  persist(); renderPeople(); renderItems();
+}
+function rmPerson(i){
+  S.people.splice(i, 1);
+  S.items.forEach(it => { it.who = it.who.filter(x => x !== i).map(x => x > i ? x - 1 : x); });
+  persist(); renderPeople(); renderItems();
+}
+function rmItem(k){ S.items.splice(k, 1); persist(); renderItems(); }
+function addItem(){ S.items.push({ name: "", price: 0, qty: 1, who: [] }); persist(); renderItems(); }
+
+// Perhitungan inti
+function compute(){
+  const P = S.people, base = P.map(() => 0);
+  let subtotal = 0, unassigned = 0;
+  for (const it of S.items) {
+    const amt = num(it.price) * Math.max(1, num(it.qty));
+    if (amt <= 0) continue;
+    const idx = it.who.filter(i => i < P.length);
+    if (!idx.length) { unassigned += amt; continue; }
+    subtotal += amt;
+    idx.forEach(i => base[i] += amt / idx.length);
+  }
+  const disc = S.dType === "pct"
+    ? subtotal * Math.min(num(S.dVal), 100) / 100
+    : Math.min(num(S.dVal), subtotal);
+  const svc = num(S.svc) / 100, tax = num(S.tax) / 100;
+
+  const rows = P.map((name, i) => {
+    const d = subtotal ? disc * base[i] / subtotal : 0;   // diskon proporsional
+    const net = base[i] - d;
+    const sc = net * svc;
+    const tx = (net + sc) * tax;
+    return { name, base: base[i], disc: d, svc: sc, tax: tx, total: net + sc + tx };
+  });
+
+  const grand = Math.round(rows.reduce((a, r) => a + r.total, 0));
+  rows.forEach(r => r.pay = Math.round(r.total));
+  const diff = grand - rows.reduce((a, r) => a + r.pay, 0);   // selisih pembulatan
+  if (diff && rows.length) {
+    const top = rows.reduce((a, r) => r.base > a.base ? r : a, rows[0]);
+    top.pay += diff;
+  }
+  return { rows, subtotal, grand, unassigned };
+}
+
+function calc(){
+  const c = compute();
+  $("#warn").innerHTML = c.unassigned > 0
+    ? `<div class="warn">Ada ${rp(c.unassigned)} menu yang belum dicentang siapa pun, jadi belum masuk hitungan.</div>` : "";
+  $("#results").innerHTML = c.rows.map(r => `<div><span>${esc(r.name)}</span><b>${rp(r.pay)}</b></div>`).join("")
+    || '<p class="tag">Belum ada hasil.</p>';
+  $("#grand").textContent = `Total: ${rp(c.grand)}`;
+  $("#summary").value = summary(c);
+}
+
+function summary(c){
+  const lines = ["🧾 *Patungan makan*", `Total: ${rp(c.grand)}`, ""];
+  c.rows.forEach(r => { if (r.pay > 0) lines.push(`• ${r.name}: ${rp(r.pay)}`); });
+  lines.push("");
+  if (S.payName || S.payTo) lines.push(`Transfer ke: ${S.payName}${S.payTo ? " (" + S.payTo + ")" : ""}`);
+  lines.push("Kabari ya setelah transfer. Terima kasih! 🙏");
+  return lines.join("\n");
+}
+
+// Pengaturan pajak, service, diskon, dan rekening
+$("#svc").value = S.svc; $("#tax").value = S.tax; $("#dType").value = S.dType;
+$("#dVal").value = S.dVal; $("#payName").value = S.payName; $("#payTo").value = S.payTo;
+for (const [id, key] of [["#svc","svc"],["#tax","tax"],["#dVal","dVal"],["#payName","payName"],["#payTo","payTo"]]) {
+  $(id).addEventListener("input", e => { S[key] = e.target.value; persist(); calc(); });
+}
+$("#dType").addEventListener("change", e => { S.dType = e.target.value; persist(); calc(); });
+
+$("#addPerson").onclick = addPerson;
+$("#newPerson").addEventListener("keydown", e => { if (e.key === "Enter") addPerson(); });
+$("#addItem").onclick = addItem;
+$("#copy").onclick = async () => {
+  const t = $("#summary").value;
+  try { await navigator.clipboard.writeText(t); }
+  catch(e) { $("#summary").select(); document.execCommand("copy"); }
+  $("#copied").textContent = "Tersalin. Tempel di grup WhatsApp.";
+  setTimeout(() => $("#copied").textContent = "", 2500);
+};
+
+renderPeople(); renderItems();
+</script>
+</body>
+</html>
