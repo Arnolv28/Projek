@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ExpiredCheck</title>
+<style>
+:root{--bg:#f3f7ee;--card:#fff;--ink:#1f2d1a;--muted:#5f6f57;--line:#dfe8d5;--brand:#3a7d44;--soon:#9a6700;--soon-bg:#fff4d6;--exp:#b83227;--exp-bg:#fde7e4;--ok-bg:#e6f2e3}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:980px;margin:auto;padding:24px 16px 60px}
+h1{margin:0;font-size:1.8rem}
+.tag{color:var(--muted);margin:2px 0 18px}
+h2{font-size:1.05rem;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.layout{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+@media (max-width:820px){.layout{grid-template-columns:1fr}}
+input,select,button{font:inherit;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
+button{cursor:pointer;background:var(--brand);color:#fff;border:0;font-weight:600;padding:8px 14px}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:500}
+button.small{padding:4px 10px;min-height:30px;font-size:.85rem}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a8d5b0;outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stats button{background:var(--card);color:var(--ink);border:1px solid var(--line);text-align:left;font-weight:500;padding:12px}
+.stats button b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}
+.stats button[aria-pressed="true"]{outline:2px solid var(--brand);outline-offset:0}
+.stats .exp b{color:var(--exp)} .stats .soon b{color:var(--soon)} .stats .safe b{color:var(--brand)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+form .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+form .btns{grid-column:1/-1;display:flex;gap:8px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-left-width:5px;border-radius:10px;margin-bottom:8px}
+.item.exp{border-left-color:var(--exp)} .item.soon{border-left-color:#d9a300} .item.safe{border-left-color:var(--brand)}
+.item .meta{color:var(--muted);font-size:.85rem}
+.item .name{font-weight:600}
+.pill{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.pill.exp{background:var(--exp-bg);color:var(--exp)} .pill.soon{background:var(--soon-bg);color:var(--soon)} .pill.safe{background:var(--ok-bg);color:var(--brand)}
+.acts{display:flex;gap:6px;flex-shrink:0}
+.empty{color:var(--muted);margin:8px 0}
+.recipe{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px}
+.recipe b{display:block}
+.recipe .used{color:var(--muted);font-size:.9rem}
+.note{color:var(--muted);font-size:.85rem;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>ExpiredCheck</h1>
+  <p class="tag">Catat stok dapur, habiskan sebelum kedaluwarsa, dan dapatkan ide masakan.</p>
+
+  <div class="layout">
+    <div>
+      <section>
+        <div class="stats" role="group" aria-label="Saring berdasarkan status">
+          <button class="exp" data-f="exp" aria-pressed="false"><b id="cExp">0</b>Kedaluwarsa</button>
+          <button class="soon" data-f="soon" aria-pressed="false"><b id="cSoon">0</b>Segera habiskan</button>
+          <button class="safe" data-f="safe" aria-pressed="false"><b id="cSafe">0</b>Aman</button>
+        </div>
+        <button class="ghost small" data-f="all" aria-pressed="true" style="margin-bottom:12px">Tampilkan semua</button>
+
+        <form id="form">
+          <label class="f">Nama bahan<input name="name" required placeholder="Telur ayam"></label>
+          <label class="f">Kategori
+            <select name="cat">
+              <option>Sayur</option><option>Buah</option><option>Daging &amp; Ikan</option>
+              <option>Susu &amp; Telur</option><option>Bumbu</option><option>Minuman</option><option>Lainnya</option>
+            </select>
+          </label>
+          <label class="f full">Tanggal kedaluwarsa<input name="date" type="date" required></label>
+          <div class="btns">
+            <button type="submit" id="saveBtn">Tambah bahan</button>
+            <button type="button" class="ghost" id="cancel" hidden>Batal</button>
+          </div>
+        </form>
+
+        <div id="list" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <section>
+      <h2>Ide masakan dari bahan yang hampir habis</h2>
+      <p class="note" style="margin:0 0 12px">Ide ini dibuat dari 3 bahan yang paling dekat tanggal kedaluwarsanya. Pencocokan memakai nama bahan, jadi gunakan nama yang umum, misalnya "telur" atau "bawang".</p>
+      <div id="recipes"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const KEY = "expiredcheck.v1";
+const RESEP = [
+  { n: "Telur dadar sayur", b: ["telur", "wortel", "bawang", "daun bawang"] },
+  { n: "Tumis kangkung", b: ["kangkung", "bawang", "cabai"] },
+  { n: "Sop ayam kampung", b: ["ayam", "wortel", "kentang", "bawang"] },
+  { n: "Nasi goreng sederhana", b: ["nasi", "telur", "bawang", "kecap"] },
+  { n: "Orak-arik tempe", b: ["tempe", "cabai", "bawang"] },
+  { n: "Capcay sayur", b: ["wortel", "brokoli", "kol", "sawi", "jagung"] },
+  { n: "Ayam goreng bumbu", b: ["ayam", "bawang", "bawang putih", "ketumbar"] },
+  { n: "Tumis tahu sayur", b: ["tahu", "cabai", "bawang", "sawi"] },
+  { n: "Perkedel kentang", b: ["kentang", "telur", "bawang"] },
+  { n: "Pisang goreng", b: ["pisang", "tepung"] }
+];
+
+let items = load();
+let filter = "all";
+let editId = null;
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(items)); } catch(e){} }
+
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const daysLeft = iso => Math.round((new Date(iso + "T00:00:00") - today()) / 86400000);
+const statusOf = it => { const d = daysLeft(it.date); return d < 0 ? "exp" : d <= 3 ? "soon" : "safe"; };
+const LABEL = { exp: "Kedaluwarsa", soon: "Segera habiskan", safe: "Aman" };
+
+function describe(it){
+  const d = daysLeft(it.date);
+  if (d < 0) return `Kedaluwarsa ${Math.abs(d)} hari lalu`;
+  if (d === 0) return "Kedaluwarsa hari ini";
+  return `Sisa ${d} hari`;
+}
+
+function render(){
+  const count = { exp: 0, soon: 0, safe: 0 };
+  items.forEach(it => count[statusOf(it)]++);
+  $("#cExp").textContent = count.exp; $("#cSoon").textContent = count.soon; $("#cSafe").textContent = count.safe;
+  document.querySelectorAll("[data-f]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.f === filter)));
+
+  const shown = items
+    .filter(it => filter === "all" || statusOf(it) === filter)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  $("#list").innerHTML = shown.length
+    ? shown.map(it => {
+        const s = statusOf(it);
+        return `<div class="item ${s}">
+          <div>
+            <div class="name">${esc(it.name)}<span class="pill ${s}">${LABEL[s]}</span></div>
+            <div class="meta">${esc(it.cat)} · kedaluwarsa ${new Date(it.date + "T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})} · ${describe(it)}</div>
+          </div>
+          <div class="acts">
+            <button class="ghost small" onclick="edit('${it.id}')">Ubah</button>
+            <button class="ghost small" onclick="del('${it.id}')">Hapus</button>
+          </div></div>`;
+      }).join("")
+    : `<p class="empty">${items.length ? "Tidak ada bahan di kategori ini." : "Belum ada bahan. Tambahkan bahan pertama di atas."}</p>`;
+
+  renderRecipes();
+}
+
+function renderRecipes(){
+  // Ambil 3 bahan yang paling dekat kedaluwarsa dan belum lewat
+  const soonest = items
+    .filter(it => statusOf(it) !== "exp")
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 3)
+    .map(it => it.name.toLowerCase().trim());
+
+  const matches = RESEP.map(r => {
+    const used = r.b.filter(ing => soonest.some(n => n.includes(ing)));
+    return { ...r, used };
+  }).filter(r => r.used.length).sort((a, b) => b.used.length - a.used.length);
+
+  if (!soonest.length) {
+    $("#recipes").innerHTML = `<p class="empty">Tambahkan bahan yang belum kedaluwarsa untuk melihat ide masakan.</p>`;
+    return;
+  }
+  $("#recipes").innerHTML = `<p class="note" style="margin:0 0 10px">Bahan yang dipakai: ${soonest.map(esc).join(", ")}</p>` +
+    (matches.length
+      ? matches.map(r => `<div class="recipe"><b>${esc(r.n)}</b><span class="used">Memakai: ${r.used.map(esc).join(", ")}</span></div>`).join("")
+      : `<p class="empty">Belum ada resep yang cocok. Coba tambahkan bahan dasar seperti telur, bawang, atau tempe.</p>`);
+}
+
+$("#form").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const data = { name: f.get("name").trim(), cat: f.get("cat"), date: f.get("date") };
+  if (editId) Object.assign(items.find(i => i.id === editId), data);
+  else items.push({ id: Date.now().toString(36), ...data });
+  resetForm(); save(); render();
+});
+function resetForm(){
+  $("#form").reset(); editId = null;
+  $("#saveBtn").textContent = "Tambah bahan";
+  $("#cancel").hidden = true;
+}
+function edit(id){
+  const it = items.find(i => i.id === id), f = $("#form");
+  f.name.value = it.name; f.cat.value = it.cat; f.date.value = it.date;
+  editId = id;
+  $("#saveBtn").textContent = "Simpan perubahan";
+  $("#cancel").hidden = false;
+  f.name.focus();
+}
+function del(id){
+  if (!confirm("Hapus bahan ini dari daftar?")) return;
+  items = items.filter(i => i.id !== id);
+  save(); render();
+}
+$("#cancel").onclick = resetForm;
+document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => { filter = b.dataset.f; render(); }));
+
+render();
+</script>
+</body>
+</html>
