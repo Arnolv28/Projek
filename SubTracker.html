@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SubTracker</title>
+<style>
+:root{--ink:#1d2330;--muted:#6b7280;--paper:#f6f3ee;--card:#fff;--line:#e4dfd6;--accent:#2f6f5e;--warn:#c2412d}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
+main{max-width:920px;margin:auto;padding:28px 18px 60px}
+h1{font-family:Georgia,serif;font-weight:700;font-size:2rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 24px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:24px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
+.stat b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:.875rem}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px;margin-bottom:24px}
+h2{font-size:1.1rem;margin:0 0 12px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+input,select,button{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-height:40px}
+button{background:var(--ink);color:#fff;border:0;cursor:pointer;padding:9px 16px}
+button.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9bc7b9;outline-offset:2px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-size:.95rem;vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:.8rem}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.due{font-variant-numeric:tabular-nums;white-space:nowrap}
+.due.hot{color:var(--warn);font-weight:600}
+.empty{color:var(--muted);padding:12px 0;margin:0}
+.sim{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.sim output{font-size:1.1rem;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.acts{white-space:nowrap}
+.acts button{padding:5px 10px;font-size:.85rem}
+@media (max-width:640px){
+  table thead{display:none}
+  tr{display:block;border-bottom:1px solid var(--line);padding:10px 0}
+  td{display:block;border:0;padding:3px 0}
+  td.num{text-align:left}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>SubTracker</h1>
+  <p class="sub">Pantau langganan, tagihan berikutnya, dan total pengeluaranmu.</p>
+
+  <section class="stats" aria-label="Ringkasan">
+    <div class="stat"><b id="perBulan">Rp0</b><span>Total per bulan</span></div>
+    <div class="stat"><b id="perTahun">Rp0</b><span>Total per tahun</span></div>
+    <div class="stat"><b id="jumlah">0</b><span>Langganan aktif</span></div>
+  </section>
+
+  <section class="panel">
+    <h2 id="formTitle">Tambah langganan</h2>
+    <form id="form">
+      <label>Nama layanan<input name="name" required placeholder="Netflix"></label>
+      <label>Harga (Rp)<input name="price" type="number" min="0" required placeholder="54000"></label>
+      <label>Siklus<select name="cycle"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
+      <label>Tagihan berikutnya<input name="due" type="date" required></label>
+      <div style="display:flex;gap:8px">
+        <button type="submit">Simpan</button>
+        <button type="button" class="ghost" id="cancel" hidden>Batal</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Daftar langganan</h2>
+    <div id="list"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Simulasi berhenti berlangganan</h2>
+    <div class="sim">
+      <label style="flex:1;min-width:200px">Pilih layanan<select id="simSel"></select></label>
+      <span>Jika berhenti, kamu hemat</span>
+      <output id="simOut">-</output>
+    </div>
+  </section>
+</main>
+
+<script>
+const KEY = "subtracker.v1";
+let subs = load();
+let editId = null;
+const $ = s => document.querySelector(s);
+
+const rp = n => "Rp" + Math.round(n).toLocaleString("id-ID");
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(subs)); } catch(e){} }
+
+// Logika tanggal
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+function addCycle(d, cycle){
+  const day = d.getDate();
+  const n = new Date(d.getFullYear(), d.getMonth(), 1);
+  cycle === "yearly" ? n.setFullYear(n.getFullYear() + 1) : n.setMonth(n.getMonth() + 1);
+  const last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+  n.setDate(Math.min(day, last));           // 31 Jan -> 28/29 Feb, tidak loncat ke Maret
+  return n;
+}
+function nextDue(s){
+  let d = new Date(s.due + "T00:00:00");
+  while (d < today()) d = addCycle(d, s.cycle);
+  return d;
+}
+const daysUntil = d => Math.round((d - today()) / 86400000);
+const monthly = s => s.cycle === "yearly" ? s.price / 12 : s.price;
+const yearly  = s => s.cycle === "yearly" ? s.price : s.price * 12;
+
+function render(){
+  const totM = subs.reduce((a, s) => a + monthly(s), 0);
+  const totY = subs.reduce((a, s) => a + yearly(s), 0);
+  $("#perBulan").textContent = rp(totM);
+  $("#perTahun").textContent = rp(totY);
+  $("#jumlah").textContent = subs.length;
+
+  const max = Math.max(1, ...subs.map(yearly));
+  const sorted = [...subs].sort((a, b) => nextDue(a) - nextDue(b));
+  $("#list").innerHTML = subs.length
+    ? `<table>
+        <thead><tr><th>Layanan</th><th>Harga</th><th>Siklus</th><th>Porsi tahunan</th><th>Tagihan berikutnya</th><th></th></tr></thead>
+        <tbody>${sorted.map(s => {
+          const d = nextDue(s), left = daysUntil(d);
+          const txt = left === 0 ? "hari ini" : left <= 3 ? `H-${left}` : `${left} hari lagi`;
+          return `<tr>
+            <td>${esc(s.name)}</td>
+            <td class="num">${rp(s.price)}</td>
+            <td>${s.cycle === "yearly" ? "Tahunan" : "Bulanan"}</td>
+            <td><div class="bar"><i style="width:${yearly(s) / max * 100}%"></i></div></td>
+            <td class="due ${left <= 3 ? "hot" : ""}">${d.toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})} · ${txt}</td>
+            <td class="acts"><button class="ghost" onclick="edit('${s.id}')">Ubah</button> <button class="ghost" onclick="del('${s.id}')">Hapus</button></td>
+          </tr>`;
+        }).join("")}</tbody>
+      </table>`
+    : `<p class="empty">Belum ada langganan. Tambahkan yang pertama di atas.</p>`;
+
+  const cur = $("#simSel").value;
+  $("#simSel").innerHTML = subs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  if (cur) $("#simSel").value = cur;
+  simulate();
+}
+
+function simulate(){
+  const s = subs.find(x => x.id === $("#simSel").value);
+  $("#simOut").textContent = s ? rp(yearly(s)) + " per tahun" : "-";
+}
+
+$("#form").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const data = { name: f.get("name").trim(), price: Number(f.get("price")), cycle: f.get("cycle"), due: f.get("due") };
+  if (editId) Object.assign(subs.find(s => s.id === editId), data);
+  else subs.push({ id: Date.now().toString(36), ...data });
+  resetForm(); save(); render();
+});
+
+function resetForm(){
+  $("#form").reset();
+  editId = null;
+  $("#formTitle").textContent = "Tambah langganan";
+  $("#cancel").hidden = true;
+}
+function edit(id){
+  const s = subs.find(x => x.id === id), f = $("#form");
+  f.name.value = s.name; f.price.value = s.price; f.cycle.value = s.cycle; f.due.value = s.due;
+  editId = id;
+  $("#formTitle").textContent = "Ubah langganan";
+  $("#cancel").hidden = false;
+  f.name.focus();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function del(id){
+  if (!confirm("Hapus langganan ini?")) return;
+  subs = subs.filter(s => s.id !== id);
+  save(); render();
+}
+$("#cancel").onclick = resetForm;
+$("#simSel").onchange = simulate;
+render();
+</script>
+</body>
+</html>
